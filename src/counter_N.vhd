@@ -20,6 +20,8 @@ begin
     if rising_edge(clk) then
       if rst = '1' then
         cnt <= (others => '0');
+      else
+        cnt <= cnt + 1;
       end if;
 
       if cnt = ones then
@@ -27,8 +29,6 @@ begin
       else
         ow <= '0';
       end if;
-
-      cnt <= cnt + 1;
     end if;
   end process;
 end architecture;

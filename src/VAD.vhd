@@ -1,5 +1,7 @@
 library ieee;
   use ieee.std_logic_1164.all;
+  use ieee.std_logic_unsigned.all;
+  use IEEE.numeric_std.all;
 
 entity VAD is
   generic (
@@ -17,10 +19,12 @@ end entity;
 
 architecture rtl of VAD is
   signal abs_out : std_logic_vector(N-1 downto 0);
+  signal square : std_logic_vector(2*N-1 downto 0);
   signal square_out : std_logic_vector(N-1 downto 0);
-  signal sum_out : std_logic_vector(N-1 downto 0);
-  signal multiplexer_out : std_logic_vector(N-1 downto 0);
-  signal accumulator_out : std_logic_vector(N-1 downto 0);
+  signal sum_in : std_logic_vector(N+8-1 downto 0);
+  signal sum_out : std_logic_vector(N+8-1 downto 0);
+  signal multiplexer_out : std_logic_vector(N+8-1 downto 0);
+  signal accumulator_out : std_logic_vector(N+8-1 downto 0);
   signal comparator_out : std_logic_vector(0 downto 0);
   signal vad_vector : std_logic_vector(0 downto 0); -- TODO fare meglio sta porcata
   signal ow_out : std_logic;
@@ -28,10 +32,10 @@ architecture rtl of VAD is
   signal state_n : std_logic;
 
   signal counter_rst : std_logic;
-  signal srff_r : std_logic;
+  signal latch_r : std_logic;
 
-  -- threshold for comparator equal to 5*256 TODO: change to 5*256
-  constant comparator_threshold : std_logic_vector(N-1 downto 0) :=  x"0001";
+  -- threshold for comparator equal to 5*256 TODO: change to 5*256              12.8
+  constant comparator_threshold : std_logic_vector(N+8-1 downto 0) :=  b"000001100110011001100110"; --std_logic_vector(to_unsigned(integer(12.8 * 2.0**15), N+8))
 
   
   -- instantiate components
@@ -40,22 +44,6 @@ architecture rtl of VAD is
     port (
       x   : in std_logic_vector(N-1 downto 0);
       y   : out std_logic_vector(N-1 downto 0)
-    );
-  end component;
-  
-  component square_N is
-    generic (N : positive := 16);
-    port (
-      x   : in std_logic_vector(N-1 downto 0);
-      y   : out std_logic_vector(N-1 downto 0)
-    );
-  end component;
-  
-  component adder_N is
-    generic (N : natural := 16);
-    port (
-      a, b : in  std_logic_vector(N-1 downto 0);
-      sum  : out std_logic_vector(N-1 downto 0)
     );
   end component;
   
@@ -77,26 +65,9 @@ architecture rtl of VAD is
     );
   end component;
   
-  component multiplexer_2 is
-    generic (N : natural := 16);
+  component SR_latch is
     port (
-      in1, in2 : in  std_logic_vector(N-1 downto 0);
-      sel      : in  std_logic;
-      y      : out std_logic_vector(N-1 downto 0)
-    );
-  end component;
-  
-  component comparator_N is
-    generic (N : integer := 16);
-    port (
-      a, b : in  std_logic_vector(N-1 downto 0);
-      y    : out std_logic
-    );
-  end component;
-  
-  component SRFF is
-    port (
-      S, R, clk: in std_logic;
+      S, R: in std_logic;
       Q, Qn: out std_logic
     );
   end component;
@@ -107,33 +78,17 @@ begin
       x => x,
       y => abs_out
     );
+    
+  square <= abs_out * abs_out;
+  square_out <= square (2*N-1 downto N);
+  
+  sum_in <= b"00000000" & square_out;
+  sum_out <= std_logic_vector(unsigned(sum_in) + unsigned(accumulator_out));
 
-  SQUARE : square_N
-    generic map (N => N)
-    port map (
-      x => abs_out,
-      y => square_out
-    );
-
-  ADDER : adder_N
-    generic map (N => N)
-    port map (
-      a => square_out,
-      b => accumulator_out,
-      sum => sum_out
-    );
-
-  MULTIPLEXER : multiplexer_2
-    generic map (N => N)
-    port map (
-      in1 => sum_out,
-      in2 => square_out,
-      sel => frame_start,
-      y => multiplexer_out
-    );
+  multiplexer_out <= sum_out when frame_start = '0' else sum_in;
 
   ACCUMULATOR : DFF_N
-    generic map (N => N)
+    generic map (N => N+8)
     port map (
       clk => clk,
       rst => rst_n,
@@ -141,14 +96,8 @@ begin
       d => multiplexer_out,
       q => accumulator_out
     );
-
-  COMPARATOR : comparator_N
-    generic map (N => N)
-    port map (
-      a => accumulator_out,
-      b => comparator_threshold,
-      y => comparator_out(0)
-    );
+    
+  comparator_out(0) <= '1' when accumulator_out >= comparator_threshold else '0';
 
   OUT_REG : DFF_N
     generic map (N => 1)
@@ -168,18 +117,17 @@ begin
       ow => ow_out
     );
 
-  STATE_FF : SRFF
+  STATE_LATCH : SR_latch
     port map (
       S => frame_start,
-      R => srff_r,
-      clk => clk,
+      R => latch_r,
       Q => state,
       Qn => state_n
     );
 
   vad <= vad_vector(0);
-  counter_rst <= frame_start or state_n or not rst_n;
-  srff_r <= ow_out and not frame_start;
-
+  counter_rst <= state_n; -- per adesso è inutile, ma poi ci sarà anche il reset generale
+  latch_r <= ow_out and not frame_start;
+  -- TODO capire se rst_n è attivo alto o basso
 end architecture;
   

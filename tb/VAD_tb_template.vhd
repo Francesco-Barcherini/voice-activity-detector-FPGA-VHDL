@@ -1,10 +1,12 @@
 library ieee;
   use ieee.std_logic_1164.all;
+  use ieee.std_logic_unsigned.all;
+  use IEEE.numeric_std.all;
 
-entity VAD_tb_template is
-end VAD_tb_template;
+entity VAD_tb is
+end VAD_tb;
 
-architecture testbench of VAD_tb_template is
+architecture testbench of VAD_tb is
   component VAD is
     generic (
       N : natural := 16
@@ -28,6 +30,11 @@ architecture testbench of VAD_tb_template is
   signal vad_out: std_logic;
 
   signal running: std_logic := '1';
+  
+  signal expected_output : std_logic := '0';
+  signal wrong_output : std_logic := '0';
+  
+  -- signal arr_x : std_logic_aoa (0 to 127)( 31 downto 0);
 
 begin
 --  clk <= (not clk) after T_clk / 2 when running = '1' else '0';
@@ -43,25 +50,30 @@ begin
       rst_n => rst_n,
       vad => vad_out
     );
+    
+    wrong_output <= vad_out xor expected_output;
 
-  process (clk)
-    variable count: integer := 0;
-  begin
-    if rising_edge(clk) and count < 260 then
-      if count = 0 then
-        frame_start <= '1';
-      else
-        frame_start <= '0';
-      end if;
-      
-      x <= x"0fff";
-      count := count + 1;
-    end if;
-
-    if count = 260 then
-      running <= '0';
-    end if;
-  end process;
+-- GENERATE incremental
+-- GENERATE wait
+-- GENERATE over val
+-- GENERATE wait
+-- GENERATE under val
+-- GENERATE wait
+-- GENERATE silence
+-- GENERATE wait
+-- GENERATE overflow
+-- GENERATE wait
+-- GENERATE random
+-- GENERATE wait
+-- GENERATE incremental
+-- GENERATE over val
+-- GENERATE under val
+-- GENERATE silence
+-- GENERATE overflow
+-- GENERATE random
+-- GENERATE over off by one starting
+-- GENERATE wait
+-- GENERATE signals
 
 end architecture;
 
