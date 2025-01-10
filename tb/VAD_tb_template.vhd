@@ -53,25 +53,38 @@ begin
     
     wrong_output <= vad_out xor expected_output;
 
--- GENERATE incremental
 -- GENERATE wait
 -- GENERATE over val
--- GENERATE wait
 -- GENERATE under val
--- GENERATE wait
--- GENERATE silence
--- GENERATE wait
 -- GENERATE overflow
--- GENERATE wait
--- GENERATE random
--- GENERATE wait
--- GENERATE incremental
--- GENERATE over val
--- GENERATE under val
 -- GENERATE silence
--- GENERATE overflow
--- GENERATE random
 -- GENERATE over off by one starting
+-- GENERATE under off by one starting
+-- GENERATE over off by one ending
+-- GENERATE under off by one ending
+-- GENERATE random
+-- GENERATE wait
+-- GENERATE over val
+-- GENERATE wait
+-- GENERATE under val
+-- GENERATE wait
+-- GENERATE overflow
+-- GENERATE wait
+-- GENERATE silence
+-- GENERATE wait
+-- GENERATE over off by one starting
+-- GENERATE wait
+-- GENERATE under off by one starting
+-- GENERATE wait
+-- GENERATE over off by one ending
+-- GENERATE wait
+-- GENERATE under off by one ending
+-- GENERATE wait
+-- GENERATE random
+-- GENERATE wait
+-- GENERATE random
+-- GENERATE wait
+-- GENERATE random
 -- GENERATE wait
 -- GENERATE signals
 

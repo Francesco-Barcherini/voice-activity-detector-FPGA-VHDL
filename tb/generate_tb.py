@@ -33,6 +33,10 @@ def signals():
         output.write(f"          x <= std_logic_vector(to_signed({x[i]}, 16));\n")
         output.write(f"          frame_start <= '{'1' if frame_start[i] else '0'}';\n")
         output.write(f"          expected_output <= '{expected[i]}';\n")
+        if i == 0:
+            output.write(f"          rst_n <= '1';\n")
+        elif i == 1:
+            output.write(f"          rst_n <= '0';\n")
     output.write("""
         when others =>
           running <= '0';
@@ -87,21 +91,24 @@ with open(template, 'r') as f:
                 frame_start.append(int(i == 0))
                 expected.append(next_expected)
             next_expected = 0
-        if '-- GENERATE over off by one starting' in line:
-            x.append(int(SUM_THRESHOLD / 255)+1)
-            frame_start.append(1)
-            expected.append(next_expected)
-            x.append(2**15 - 1);
-            frame_start.append(0)
-            expected.append(next_expected)
-            for i in range(254):
-                x.append(int(SUM_THRESHOLD / 255)+1)
-                frame_start.append(0)
-                expected.append(next_expected)
+        if '-- GENERATE over off by one' in line:
+            frame_start += [1] + [0]*255
+            expected += [next_expected]*256
+            if 'starting' in line:
+                x.append(int((THRESHOLD**0.5)*(2**15))+N)
+            x += [int((THRESHOLD**0.5)*(2**15))]*255
+            if 'ending' in line:
+                x.append(int((THRESHOLD**0.5)*(2**15))+N)
             next_expected = 1
-            print(SUM_THRESHOLD)
-            print(sum(x[-256:]))
-            print(int(SUM_THRESHOLD / 255)*255 + 2**15 - 1)
+        if '-- GENERATE under off by one' in line:
+            frame_start += [1] + [0]*255
+            expected += [next_expected]*256
+            if 'starting' in line:
+                x.append(int((THRESHOLD**0.5)*(2**15))-N)
+            x += [int((THRESHOLD**0.5)*(2**15))+1]*255
+            if 'ending' in line:
+                x.append(int((THRESHOLD**0.5)*(2**15))-N)
+            next_expected = 0
         if '-- GENERATE wait' in line:
             for i in range(10):
                 x.append(0)
