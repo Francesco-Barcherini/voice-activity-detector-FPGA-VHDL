@@ -27,10 +27,10 @@ architecture rtl of VAD is
   signal d_reg : std_logic_vector(0 downto 0);
   signal vad_vector : std_logic_vector(0 downto 0); -- TODO fare meglio sta porcata
   signal ow_out : std_logic;
-  signal state : std_logic;
+  signal state : std_logic_vector(0 downto 0);
+  signal count_enabler : std_logic;
 
-  signal latch_s : std_logic;
-  signal latch_r : std_logic;
+  signal latch_state : std_logic_vector(0 downto 0);
 
   -- threshold for comparator equal to 5*256               12.8 b"000001100110011001100110";
   constant comparator_threshold : std_logic_vector(Nbit+8-1 downto 0) :=  std_logic_vector(to_unsigned(integer(12.8 * 2.0**15), Nbit+8));
@@ -62,13 +62,6 @@ architecture rtl of VAD is
       ow : out std_logic
     );
   end component;
-  
-  component SR_LATCH is
-    port (
-      S, R: in std_logic;
-      Q, Qn: out std_logic
-    );
-  end component;
 
 begin
   ABS_block : ABS_N
@@ -95,24 +88,26 @@ begin
     
   comparator_out <= '1' when accumulator_out >= comparator_threshold else '0';
 
-  -- Combinatorial network for SR latch control
-  latch_s <= frame_start and a_rst_n;
-  latch_r <= (ow_out and not frame_start) or not a_rst_n;
+  -- Combinatorial network for State DFF control
+  latch_state(0) <= frame_start or ((not ow_out) and state(0));
 
-  STATE_LATCH : SR_LATCH
+  STATE_DFF : DFF_N
+    generic map (N => 1)
     port map (
-      S => latch_s,
-      R => latch_r,
-      Q => state,
-      Qn => open
+      clk => clk,
+      a_rst_n => a_rst_n,
+      d => latch_state,
+      q => state
     );
+
+    count_enabler <= state(0) or frame_start;
 
     COUNTER : COUNTER_N
     generic map (N => 8)
     port map (
       clk => clk,
       a_rst_n => a_rst_n,
-      counting => state,
+      counting => count_enabler,
       ow => ow_out
     );
 
