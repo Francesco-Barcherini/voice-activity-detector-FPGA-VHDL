@@ -8,7 +8,7 @@ entity SR_latch is
   );
 end entity;
 
-architecture arch of SR_latch is
+architecture dataflow of SR_latch is
   signal notQ_out : std_logic;
   signal Q_out : std_logic;
 begin
