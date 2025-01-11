@@ -32,15 +32,16 @@ architecture rtl of VAD is
   signal state : std_logic;
   signal state_n : std_logic;
 
-  signal counter_rst : std_logic;
+  signal counter_rst_n : std_logic;
+  signal latch_s : std_logic;
   signal latch_r : std_logic;
 
   -- threshold for comparator equal to 5*256               12.8 b"000001100110011001100110";
-  constant comparator_threshold : std_logic_vector(N+8-1 downto 0) :=  std_logic_vector(to_unsigned(integer(12.8 * 2.0**15), N+8))
+  constant comparator_threshold : std_logic_vector(N+8-1 downto 0) :=  std_logic_vector(to_unsigned(integer(12.8 * 2.0**15), N+8));
 
   
   -- instantiate components
-  component abs_N is
+  component ABS_N is
     generic (N : natural := 16);
     port (
       x   : in std_logic_vector(N-1 downto 0);
@@ -51,7 +52,7 @@ architecture rtl of VAD is
   component DFF_N is
     generic (N : natural := 8);
     port (
-      clk, rst : in std_logic;
+      clk, rst_n : in std_logic;
       d : in std_logic_vector (N-1 downto 0);
       q : out std_logic_vector (N-1 downto 0)
     );
@@ -60,7 +61,7 @@ architecture rtl of VAD is
   component counter_N is
     generic (N : natural := 8);
     port (
-      clk, rst : in std_logic;
+      clk, rst_n : in std_logic;
       ow : out std_logic
     );
   end component;
@@ -90,7 +91,7 @@ begin
     generic map (N => N+8)
     port map (
       clk => clk,
-      rst => rst_n,
+      rst_n => rst_n,
       d => multiplexer_out,
       q => accumulator_out
     );
@@ -103,7 +104,7 @@ begin
     generic map (N => 1)
     port map (
       clk => clk,
-      rst => rst_n,
+      rst_n => rst_n,
       d => d_reg,
       q => vad_vector
     );
@@ -112,21 +113,25 @@ begin
     generic map (N => 8)
     port map (
       clk => clk,
-      rst => counter_rst,
+      rst_n => counter_rst_n,
       ow => ow_out
     );
 
   STATE_LATCH : SR_latch
     port map (
-      S => frame_start,
+      S => latch_s,
       R => latch_r,
       Q => state,
       Qn => state_n
     );
 
+  counter_rst_n <= state and rst_n;
+  
+  -- Combinatorial network for SR latch control
+  latch_s <= frame_start and rst_n;
+  latch_r <= (ow_out and not frame_start) or not rst_n;
+  
   vad <= vad_vector(0);
-  counter_rst <= state_n or rst_n;
-  latch_r <= (ow_out and not frame_start) or rst_n;
   -- TODO capire se rst_n è attivo alto o basso
 end architecture;
   

@@ -34,9 +34,9 @@ def signals():
         output.write(f"          frame_start <= '{'1' if frame_start[i] else '0'}';\n")
         output.write(f"          expected_output <= '{expected[i]}';\n")
         if i == 0:
-            output.write(f"          rst_n <= '1';\n")
-        elif i == 1:
             output.write(f"          rst_n <= '0';\n")
+        elif i == 1:
+            output.write(f"          rst_n <= '1';\n")
     output.write("""
         when others =>
           running <= '0';
