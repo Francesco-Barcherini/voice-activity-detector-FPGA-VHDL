@@ -25,11 +25,7 @@ def signals():
   STIMULI: process (clk, a_rst_n)
     variable count: integer := 0;
   begin
-    if a_rst_n_tb = '0' then
-      count := 0; 
-      x <= (others => '0');
-      frame_start <= '0';                 
-    elsif rising_edge(clk) then
+    if rising_edge(clk) then
       case count is
 """)
     for i in range (len(x)):
@@ -126,26 +122,20 @@ with open(template, 'r') as f:
                 expected.append(next_expected)
                 a_rst_n.append(1)
         if '-- GENERATE reset' in line:
-            for i in range(3):
-                x.append(0)
-                frame_start.append(int(i == 1))
-                expected.append(0)
-                a_rst_n.append(int(i == 0))
-            next_expected = 0
-        if '-- GENERATE reset-middle' in line:
-            # Start frame and reset in the middle
-            NSAMPLES = 100
-            for i in range(NSAMPLES):
-                x.append(random.randint(2**10, 2**15 - 1)*random.choice([-1, 1]))
-                frame_start.append(int(i == 0))
-                expected.append(next_expected)
-                a_rst_n.append(1)
+            if 'middle' in line:
+                # Start frame
+                NSAMPLES = 100
+                for i in range(NSAMPLES):
+                    x.append(random.randint(2**10, 2**15 - 1)*random.choice([-1, 1]))
+                    frame_start.append(int(i == 1))
+                    expected.append(next_expected)
+                    a_rst_n.append(1)
             # Reset
             for i in range(3):
-                x.append(random.randint(2**10, 2**15 - 1)*random.choice([-1, 1]))
+                x.append(0)
                 frame_start.append(0)
                 expected.append(0)
-                a_rst_n.append(int(i == 0))
+                a_rst_n.append(0) if 'start' in line else a_rst_n.append(int(i == 0))
             next_expected = 0
         if '-- GENERATE signals' in line:
             signals()
