@@ -17,10 +17,13 @@ SUM_THRESHOLD = THRESHOLD * N * 2**15
 
 x = []
 frame_start = []
-expected = [0] # The output is delayed by one clock cycle
+expected = [0, 0] # The output is delayed by two clock cycle (one for the input regiters and one for the output register)
 a_rst_n = []
 
 def signals():
+    for i in range(len(x)):
+        if a_rst_n[i] == 0:
+            expected[i] = 0 # a_rst_n is asynchronous, so update the ouput register immediately
     output.write("""
   STIMULI: process (clk, a_rst_n)
     variable count: integer := 0;
