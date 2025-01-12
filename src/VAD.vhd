@@ -17,6 +17,8 @@ entity VAD is
 end entity;
 
 architecture rtl of VAD is
+  signal x_reg : std_logic_vector(Nbit-1 downto 0);
+  signal frame_start_reg : std_logic;
   signal abs_out : std_logic_vector(Nbit-1 downto 0);
   signal square_out : std_logic_vector(2*Nbit-1 downto 0);
   signal sum_in : std_logic_vector(Nbit+8-1 downto 0);
@@ -24,13 +26,13 @@ architecture rtl of VAD is
   signal multiplexer_out : std_logic_vector(Nbit+8-1 downto 0);
   signal accumulator_out : std_logic_vector(Nbit+8-1 downto 0);
   signal comparator_out : std_logic;
-  signal d_reg : std_logic_vector(0 downto 0);
-  signal vad_vector : std_logic_vector(0 downto 0); -- TODO fare meglio sta porcata
+  signal d_reg : std_logic;
   signal ow_out : std_logic;
-  signal state : std_logic_vector(0 downto 0);
+  signal latch_state : std_logic;
+  signal state : std_logic;
   signal count_enabler : std_logic;
+  signal vad_out : std_logic;
 
-  signal latch_state : std_logic_vector(0 downto 0);
 
   -- threshold for comparator equal to 5*256               12.8 b"000001100110011001100110";
   constant comparator_threshold : std_logic_vector(Nbit+8-1 downto 0) :=  std_logic_vector(to_unsigned(integer(12.8 * 2.0**15), Nbit+8));
@@ -54,6 +56,14 @@ architecture rtl of VAD is
     );
   end component;
   
+  component DFF_1 is
+    port (
+      clk, a_rst_n : in std_logic;
+      d : in std_logic;
+      q : out std_logic
+    );
+  end component;
+  
   component COUNTER_N is
     generic (N : natural := 8);
     port (
@@ -64,10 +74,27 @@ architecture rtl of VAD is
   end component;
 
 begin
+  X_DREG : DFF_N
+    generic map (N => Nbit)
+    port map (
+      clk => clk,
+      a_rst_n => a_rst_n,
+      d => x,
+      q => x_reg
+    );
+    
+  FRAME_START_DREG : DFF_1
+    port map (
+      clk => clk,
+      a_rst_n => a_rst_n,
+      d => frame_start,
+      q => frame_start_reg
+    );
+    
   ABS_block : ABS_N
     generic map (N => Nbit)
     port map (
-      x => x,
+      x => x_reg,
       y => abs_out
     );
     
@@ -75,7 +102,7 @@ begin
   sum_in <= b"00000000" & square_out(2*Nbit-2 downto Nbit-1);
   sum_out <= std_logic_vector(unsigned(sum_in) + unsigned(accumulator_out));
 
-  multiplexer_out <= sum_out when frame_start = '0' else sum_in;
+  multiplexer_out <= sum_out when frame_start_reg = '0' else sum_in;
 
   ACCUMULATOR : DFF_N
     generic map (N => Nbit+8)
@@ -89,10 +116,9 @@ begin
   comparator_out <= '1' when accumulator_out >= comparator_threshold else '0';
 
   -- Combinatorial network for State DFF control
-  latch_state(0) <= frame_start or ((not ow_out) and state(0));
+  latch_state <= frame_start_reg or ((not ow_out) and state);
 
-  STATE_DFF : DFF_N
-    generic map (N => 1)
+  STATE_DREG : DFF_1
     port map (
       clk => clk,
       a_rst_n => a_rst_n,
@@ -100,7 +126,7 @@ begin
       q => state
     );
 
-    count_enabler <= state(0) or frame_start;
+    count_enabler <= state or frame_start_reg;
 
     COUNTER : COUNTER_N
     generic map (N => 8)
@@ -111,18 +137,17 @@ begin
       ow => ow_out
     );
 
-  d_reg(0) <= comparator_out when ow_out = '1' else vad_vector(0);
+  d_reg <= comparator_out when ow_out = '1' else vad_out;
   
-  OUT_REG : DFF_N
-    generic map (N => 1)
+  OUT_DREG : DFF_1
     port map (
       clk => clk,
       a_rst_n => a_rst_n,
       d => d_reg,
-      q => vad_vector
+      q => vad_out
     );
-  
-  vad <= vad_vector(0);
+    
+    vad <= vad_out;
 
 end architecture;
   
