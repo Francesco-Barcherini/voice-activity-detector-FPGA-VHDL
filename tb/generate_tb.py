@@ -36,7 +36,7 @@ def signals():
     
     # Start the process
     output.write("""
-  STIMULI: process (clk, a_rst_n)
+  STIMULI: process (clk, rst_n)
     variable count: integer := 0;
   begin
     if rising_edge(clk) then
