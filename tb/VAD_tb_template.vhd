@@ -7,49 +7,57 @@ entity VAD_tb is
 end VAD_tb;
 
 architecture testbench of VAD_tb is
+  -- DUT component
   component VAD is
     generic (
       Nbit : natural := 16
     );
 
     port (
+      clk: in std_logic;
+      rst_n: in std_logic;
       x : in std_logic_vector(Nbit-1 downto 0);
       frame_start: in std_logic;
-      clk: in std_logic;
-      a_rst_n: in std_logic;
       vad: out std_logic
     );
   end component;
 
-  constant T_clk : time := 62.5 us; -- 16 KHz clock
+  -- 16 kHz sampling rate
+  constant T_clk : time := 62.5 us;
 
+  -- DUT inputs
   signal x: std_logic_vector(15 downto 0);
   signal frame_start: std_logic;
   signal clk: std_logic := '0';
-  signal a_rst_n: std_logic;  -- reset signal for the VAD
+  signal rst_n: std_logic;
+
+  -- DUT outputs
   signal vad_out: std_logic;
 
+  -- Testbench signals
   signal running: std_logic := '1';
   
   signal expected_output : std_logic := '0';
   signal wrong_output : std_logic := '0';
 
 begin
---  clk <= (not clk) after T_clk / 2 when running = '1' else '0';
+  -- Generate clock signal
   clk <= (not(clk) and running) after T_clk / 2;
 
+  -- Connect DUT
   DUT : VAD
     generic map (
       Nbit => 16
     )
     port map (
       clk => clk,
-      a_rst_n => a_rst_n,
+      rst_n => rst_n,
       x => x,
       frame_start => frame_start,
       vad => vad_out
     );
     
+  -- Compare output with expected output to visualize errors
   wrong_output <= vad_out xor expected_output;
 
 -- GENERATE reset start

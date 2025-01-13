@@ -1,29 +1,40 @@
 import sys
 import random
 
+# Usage: python3 generate_tb.py <template> <output_file>
 template = sys.argv[1]
 output_file = sys.argv[2]
 
 output = open(output_file, 'w')
 
 
+# Constants
+N = 256
+THRESHOLD = 0.05
+INPUT_THRESHOLD = int((THRESHOLD**0.5)*(2**15))
+
+# Arrays for the input signals
+x = []
+frame_start = []
+a_rst_n = []
+
+# Arrays for the expected output signals
+# The output is delayed by two clock cycle (one for the input regiters and one for the output register)
+expected = [0, 0]
 next_expected = 0
 
 
-N = 256
-THRESHOLD = 0.05
-
-SUM_THRESHOLD = THRESHOLD * N * 2**15
-
-x = []
-frame_start = []
-expected = [0, 0] # The output is delayed by two clock cycle (one for the input regiters and one for the output register)
-a_rst_n = []
-
 def signals():
+    """
+    Write the process that assign the generated signals to the input ports of the DUT and the expected output
+    """
+
+    # The a_rst_n signal is asynchronous, so the output register is updated immediately
     for i in range(len(x)):
         if a_rst_n[i] == 0:
-            expected[i] = 0 # a_rst_n is asynchronous, so update the ouput register immediately
+            expected[i] = 0
+    
+    # Start the process
     output.write("""
   STIMULI: process (clk, a_rst_n)
     variable count: integer := 0;
@@ -31,25 +42,33 @@ def signals():
     if rising_edge(clk) then
       case count is
 """)
+
+    # Write the signals for each clock cycle
     for i in range (len(x)):
         output.write(f"        when {i} =>\n")
-# write x in 2's complement on 16 bits
         output.write(f"          x <= std_logic_vector(to_signed({x[i]}, 16));\n")
         output.write(f"          frame_start <= '{'1' if frame_start[i] else '0'}';\n")
         output.write(f"          expected_output <= '{expected[i]}';\n")
-        output.write(f"          a_rst_n <= '{a_rst_n[i]}';\n")
+        output.write(f"          rst_n <= '{a_rst_n[i]}';\n")
+    
+    # After the last clock cycle, stop the clock
     output.write("""
         when others =>
           running <= '0';
 """)
-    output.write("     end case;\n")
-    output.write("     count := count + 1;\n")
+    output.write("      end case;\n")
+    output.write("      count := count + 1;\n")
     output.write("    end if;\n")
     output.write("  end process;\n")
 
+# Parse the template file
 with open(template, 'r') as f:
     for line in f.readlines():
         output.write(line)
+
+        # If the line contains a valid GENERATE command, generate the signals
+        
+        # Generate random input
         if '-- GENERATE random' in line:
             sum_x = 0
             for i in range(256):
@@ -59,24 +78,27 @@ with open(template, 'r') as f:
                 expected.append(next_expected)
                 a_rst_n.append(1)
                 sum_x += r**2
-            if sum_x >= SUM_THRESHOLD:
-                next_expected = 1
-            else:
-                next_expected = 0
+            next_expected = int(sum_x >= THRESHOLD * N * 2**15)
+        
+        # Generate input signals that are always below the threshold
         if '-- GENERATE under val' in line:
             for i in range(256):
-                x.append(random.randint(- 2**5, 2**5))
+                x.append(random.randint(-INPUT_THRESHOLD, INPUT_THRESHOLD))
                 frame_start.append(int(i == 0))
                 expected.append(next_expected)
                 a_rst_n.append(1)
             next_expected = 0
+        
+        # Generate input signals that are always above the threshold
         if '-- GENERATE over val' in line:
-            for i in range(256): # TODO: ho messo numeri un po' a caso, anche in under val
-                x.append(random.randint(2**10, 2**15 - 1)*random.choice([-1, 1]))
+            for i in range(256):
+                x.append(random.randint(INPUT_THRESHOLD+1, 2**15 - 1)*random.choice([-1, 1]))
                 frame_start.append(int(i == 0))
                 expected.append(next_expected)
                 a_rst_n.append(1)
             next_expected = 1
+
+        # Generate input signals that are always zero
         if '-- GENERATE silence' in line:
             for i in range(256):
                 x.append(0)
@@ -84,6 +106,8 @@ with open(template, 'r') as f:
                 expected.append(next_expected)
                 a_rst_n.append(1)
             next_expected = 0
+
+        # Generate input signals that are always -1 to test overflows
         if '-- GENERATE overflow' in line:
             for i in range(256):
                 x.append(-2**15)
@@ -91,54 +115,60 @@ with open(template, 'r') as f:
                 expected.append(next_expected)
                 a_rst_n.append(1)
             next_expected = 1
-        if '-- GENERATE incremental' in line:
-            for i in range(256):
-                x.append(i)
-                frame_start.append(int(i == 0))
-                expected.append(next_expected)
-                a_rst_n.append(1)
-            next_expected = 0
+
+        # Generate input signals that are a bit below the threshold except for
+        # the first (or last) that is a bit above the threshold (enough to trigger the output to 1)
         if '-- GENERATE over off by one' in line:
             frame_start += [1] + [0]*255
             expected += [next_expected]*256
             if 'starting' in line:
-                x.append(int((THRESHOLD**0.5)*(2**15))+N)
-            x += [int((THRESHOLD**0.5)*(2**15))]*255
+                x.append(INPUT_THRESHOLD+N)
+            x += [INPUT_THRESHOLD]*255
             if 'ending' in line:
-                x.append(int((THRESHOLD**0.5)*(2**15))+N)
+                x.append(INPUT_THRESHOLD+N)
             next_expected = 1
             a_rst_n += [1]*256
+
+        # Generate input signals that are a bit above the threshold except for
+        # the first (or last) that is a bit below the threshold (enough to trigger the output to 0)
         if '-- GENERATE under off by one' in line:
             frame_start += [1] + [0]*255
             expected += [next_expected]*256
             if 'starting' in line:
-                x.append(int((THRESHOLD**0.5)*(2**15))-N)
-            x += [int((THRESHOLD**0.5)*(2**15))+1]*255
+                x.append(INPUT_THRESHOLD-N)
+            x += [INPUT_THRESHOLD+1]*255
             if 'ending' in line:
-                x.append(int((THRESHOLD**0.5)*(2**15))-N)
+                x.append(INPUT_THRESHOLD-N)
             next_expected = 0
             a_rst_n += [1]*256
+        
+        # Create 10 clock cycles of wait without data nor frame start
         if '-- GENERATE wait' in line:
             for i in range(10):
                 x.append(0)
                 frame_start.append(0)
                 expected.append(next_expected)
                 a_rst_n.append(1)
+
+        # Test behavior when the reset is active
         if '-- GENERATE reset' in line:
+            # Add some samples if the reset is requested in the middle of the frame
             if 'middle' in line:
-                # Start frame
                 NSAMPLES = 100
                 for i in range(NSAMPLES):
-                    x.append(random.randint(2**10, 2**15 - 1)*random.choice([-1, 1]))
+                    x.append(random.randint(-2**15, 2**15 - 1)*random.choice([-1, 1]))
                     frame_start.append(int(i == 1))
                     expected.append(next_expected)
                     a_rst_n.append(1)
-            # Reset
+            # Reset the DUT for the duration of 3 clock cycles
             for i in range(3):
                 x.append(0)
-                frame_start.append(0)
+                # Trigger a frame start if requested
+                frame_start.append(int(i == 0) if 'start' in line else 0)
                 expected.append(0)
-                a_rst_n.append(0) if 'start' in line else a_rst_n.append(int(i == 0))
+                a_rst_n.append(0)
             next_expected = 0
+
+        # Output the created signals
         if '-- GENERATE signals' in line:
             signals()
