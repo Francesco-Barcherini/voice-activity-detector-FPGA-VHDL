@@ -144,12 +144,21 @@ with open(template, 'r') as f:
         
         # Create 10 clock cycles of wait without data nor frame start
         if '-- GENERATE wait' in line:
-            for i in range(10):
-                x.append(0)
+            for i in range(300 if 'long' in line else 10):
+                x.append(2**15-1 if 'long' in line else 0)
                 frame_start.append(0)
                 expected.append(next_expected)
                 a_rst_n.append(1)
-
+        
+        # Test behavior of double frame_start in the last created frame
+        # the line should be in the form "-- GENERATE start -NCLOCK" or "-- GENERATE start press -NCLOCK"
+        if '-- GENERATE start' in line:
+            if 'press' in line:
+                for i in range(int(line.replace('-- GENERATE start press', '')), 0):
+                  frame_start[i] = 1
+            else:
+                frame_start[int(line.replace('-- GENERATE start', ''))] = 1
+                
         # Test behavior when the reset is active
         if '-- GENERATE reset' in line:
             # Add some samples if the reset is requested in the middle of the frame

@@ -94,7 +94,23 @@ begin
 -- GENERATE wait
 -- GENERATE random
 -- GENERATE wait
+-- GENERATE over off by one ending
+-- GENERATE start -200
+-- GENERATE start -100
+-- GENERATE wait
+-- GENERATE under off by one starting
+-- GENERATE start -255
+-- GENERATE start -254
+-- GENERATE start -250
+-- GENERATE wait
+-- GENERATE random
+-- GENERATE random
+-- GENERATE random
+-- GENERATE random
+-- GENERATE start press -1024
+-- GENERATE wait
 -- GENERATE reset
+-- GENERATE wait long
 -- GENERATE random
 -- GENERATE wait
 -- GENERATE reset middle
