@@ -156,7 +156,7 @@ begin
   sum_out <= std_logic_vector(unsigned(sum_in) + unsigned(accumulator_out));
   -- frame_start = '0': accumulation continues -> sum_out
   -- frame_start = '1': new frame, the accumulator takes the first sample squared -> sum_in
-  multiplexer_out <= sum_out when frame_start_reg = '0' else sum_in;
+  multiplexer_out <= sum_in when (((not state) or ow_out) and frame_start_reg) = '1' else sum_out;
 
   -- accumulator register for the sum of squares of the input signal
   -- on Nbit+8 bits to avoid overflow (sum of 256 elements)
