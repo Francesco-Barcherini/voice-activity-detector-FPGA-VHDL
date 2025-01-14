@@ -1,5 +1,6 @@
 import sys
 import random
+import wave
 
 # Import the matplotlib library
 import matplotlib.pyplot as plt
@@ -121,6 +122,35 @@ if '-- GENERATE reset' in line:
         expected.append(0)
         a_rst_n.append(0)
 
+
+
+# Generate input from a wave file
+if '-- GENERATE wave' in line:
+    w = wave.open(line.replace('-- GENERATE wave', '').strip(), 'rb')
+    for i in range(w.getnframes()):
+        x.append(int.from_bytes(w.readframes(1), 'little', signed=True))
+        frame_start.append(int(i == 0))
+        a_rst_n.append(1)
+    w.close()
+
+    # Get an integer number of frames
+    x = x[:len(x)//256*256]
+
+    # Amplify and normalize the signal to the range [-1, 1]
+    m = max([abs(i) for i in x])
+    A = 2.5
+    x = [A*i*(2**15)/m for i in x]
+    for i in range(len(x)):
+        if x[i] > 2**15-1:
+            x[i] = 2**15-1
+        if x[i] < -2**15:
+            x[i] = -2**15
+    
+    for j in range(0, len(x), 256):
+        expected += [next_expected]*256
+        sum_x = sum([(x[j+i]/(2**15))**2 for i in range(256)])
+        next_expected = int(sum_x >= THRESHOLD * 256)
+
 for i in range(len(x)):
     # divide by 2**15 to plot the signal in the range [-1, 1]
     x[i] /= 2**15
@@ -128,17 +158,21 @@ for i in range(len(x)):
 # remove space in plot
 plt.tight_layout()
 
+print(len(x))
+print(len(expected))
+
 line = line.replace('-- GENERATE ', '')
 print(line)
 # plot x as bar plot, one for each value of array
 # remove spacing between bars
 plt.bar(range(len(x)), x, width=0.8, align='edge')
+plt.plot(range(len(expected)), expected, 'r')
 plt.title(line)
 # force y axis to be in the range [-1, 1]
 # plt.ylim(-1, 1)
 plt.xlabel('Sample number n')
 plt.ylabel('Value x[n]')
-plt.savefig('/tmp/over_off_by_one_ending.pdf', dpi=600)
+plt.savefig('/tmp/audio_sample.pdf', dpi=600)
 plt.show()
 
 

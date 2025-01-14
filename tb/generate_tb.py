@@ -1,5 +1,6 @@
 import sys
 import random
+import wave
 
 # Usage: python3 generate_tb.py <template> <output_file>
 template = sys.argv[1]
@@ -177,6 +178,33 @@ with open(template, 'r') as f:
                 expected.append(0)
                 a_rst_n.append(0)
             next_expected = 0
+        
+        # Generate input from a wave file
+        if '-- GENERATE wave' in line:
+            w = wave.open(line.replace('-- GENERATE wave', '').strip(), 'rb')
+            for i in range(w.getnframes()):
+                x.append(int.from_bytes(w.readframes(1), 'little', signed=True))
+                frame_start.append(int(i == 0))
+                a_rst_n.append(1)
+            w.close()
+
+            # Get an integer number of frames
+            x = x[:len(x)//256*256]
+
+            # Amplify and normalize the signal to the range [-1, 1]
+            m = max([abs(i) for i in x])
+            A = 2.5
+            x = [int(A*i*(2**15)/m) for i in x]
+            for i in range(len(x)):
+                if x[i] > 2**15-1:
+                    x[i] = 2**15-1
+                if x[i] < -2**15:
+                    x[i] = -2**15
+            
+            for j in range(0, len(x), 256):
+                expected += [next_expected]*256
+                sum_x = sum([(x[j+i]/(2**15))**2 for i in range(256)])
+                next_expected = int(sum_x >= THRESHOLD * 256)
 
         # Output the created signals
         if '-- GENERATE signals' in line:
