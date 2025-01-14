@@ -150,7 +150,7 @@ with open(template, 'r') as f:
                 expected.append(next_expected)
                 a_rst_n.append(1)
         
-        # Test behavior of double frame_start in the last created frame
+        # Test behavior of multiple frame_start in the last created frame or a long frame_start pulse
         # the line should be in the form "-- GENERATE start -NCLOCK" or "-- GENERATE start press -NCLOCK"
         if '-- GENERATE start' in line:
             if 'press' in line:
