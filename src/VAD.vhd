@@ -181,7 +181,7 @@ begin
   -- Combinatorial network for State DFF control
   -- frame_start = '1' -> state <= '1' (new frame)
   -- frame_start = '0':
-  --  - ow = '1' -> state <= '0' (end of frmae, no new frame)
+  --  - ow = '1' -> state <= '0' (end of frame, no new frame)
   --  - ow = '0' -> state <= state (no change)
   latch_state <= frame_start_reg or ((not ow_out) and state);
 
