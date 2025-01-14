@@ -184,7 +184,7 @@ with open(template, 'r') as f:
             w = wave.open(line.replace('-- GENERATE wave', '').strip(), 'rb')
             for i in range(w.getnframes()):
                 x.append(int.from_bytes(w.readframes(1), 'little', signed=True))
-                frame_start.append(int(i == 0))
+                frame_start.append(1) # Free running mode
                 a_rst_n.append(1)
             w.close()
 
